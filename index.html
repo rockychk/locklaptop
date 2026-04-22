@@ -1,0 +1,926 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>Pemutar Video Klasik | Mode Gelap & Partikel</title>
+    <!-- Google Fonts untuk tipografi elegan -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,300;14..32,400;14..32,600;14..32,700&display=swap" rel="stylesheet">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            user-select: none; /* mencegah seleksi teks yang mengganggu, tapi tetap bisa diinput */
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #0a0c12;
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+            position: relative;
+        }
+
+        /* CANVAS untuk partikel dinamis (background) */
+        #particle-canvas {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            display: block;
+            z-index: 0;
+            pointer-events: none; /* biar interaksi UI tetap lancar */
+        }
+
+        /* Container utama card */
+        .glass-card {
+            position: relative;
+            z-index: 10;
+            width: 90%;
+            max-width: 880px;
+            background: rgba(18, 22, 30, 0.75);
+            backdrop-filter: blur(16px);
+            border-radius: 2.5rem;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            box-shadow: 0 25px 45px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(255, 255, 255, 0.05);
+            overflow: hidden;
+            transition: all 0.3s ease;
+            padding: 1.8rem;
+        }
+
+        /* area konten dinamis */
+        .content {
+            transition: all 0.4s cubic-bezier(0.2, 0.9, 0.4, 1.1);
+        }
+
+        /* FORM LOGIN */
+        .login-container {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 1.8rem;
+            text-align: center;
+            padding: 1rem 0.5rem 1.8rem 0.5rem;
+        }
+
+        .lock-icon {
+            background: rgba(255, 255, 255, 0.08);
+            width: 80px;
+            height: 80px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 2.8rem;
+            backdrop-filter: blur(4px);
+            border: 1px solid rgba(255, 215, 0, 0.3);
+            box-shadow: 0 8px 20px rgba(0,0,0,0.3);
+        }
+
+        h2 {
+            font-size: 1.9rem;
+            font-weight: 600;
+            background: linear-gradient(135deg, #FFFFFF, #C0C4E0);
+            background-clip: text;
+            -webkit-background-clip: text;
+            color: transparent;
+            letter-spacing: -0.3px;
+        }
+
+        .sub {
+            color: #9aa2bb;
+            font-size: 0.95rem;
+            margin-top: -0.8rem;
+            font-weight: 400;
+        }
+
+        .input-group {
+            width: 100%;
+            max-width: 300px;
+            margin: 0 auto;
+        }
+
+        .code-input {
+            width: 100%;
+            background: rgba(12, 15, 24, 0.8);
+            border: 1.5px solid rgba(255, 255, 255, 0.2);
+            padding: 14px 20px;
+            border-radius: 60px;
+            font-size: 1.2rem;
+            text-align: center;
+            letter-spacing: 2px;
+            color: white;
+            font-weight: 500;
+            outline: none;
+            transition: all 0.2s;
+            font-family: monospace;
+        }
+
+        .code-input:focus {
+            border-color: #f5b042;
+            box-shadow: 0 0 12px rgba(245, 176, 66, 0.4);
+            background: #0b0e17;
+        }
+
+        .login-btn {
+            background: linear-gradient(105deg, #2c2f3f 0%, #1e212e 100%);
+            border: none;
+            padding: 12px 28px;
+            border-radius: 40px;
+            font-weight: 600;
+            font-size: 1rem;
+            color: #eef3ff;
+            cursor: pointer;
+            transition: 0.2s;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+            width: 100%;
+            max-width: 200px;
+            margin-top: 8px;
+            border: 1px solid rgba(255,255,240,0.15);
+        }
+
+        .login-btn:hover {
+            background: linear-gradient(105deg, #3e4258, #2a2e40);
+            transform: scale(1.02);
+            border-color: #ffcf6e;
+            color: white;
+            box-shadow: 0 8px 20px rgba(0,0,0,0.4);
+        }
+
+        .error-msg {
+            color: #ffa69e;
+            background: rgba(220, 60, 50, 0.15);
+            padding: 8px 16px;
+            border-radius: 50px;
+            font-size: 0.8rem;
+            font-weight: 500;
+            backdrop-filter: blur(4px);
+            display: inline-block;
+        }
+
+        /* VIDEO PLAYER AREA (awal tersembunyi) */
+        .video-wrapper {
+            display: none;
+            flex-direction: column;
+            gap: 1.2rem;
+            animation: fadeSlideUp 0.5s ease;
+        }
+
+        .video-container {
+            position: relative;
+            width: 100%;
+            background: #000000;
+            border-radius: 28px;
+            overflow: hidden;
+            box-shadow: 0 20px 35px -12px black;
+            border: 1px solid rgba(255,255,200,0.2);
+        }
+
+        video {
+            width: 100%;
+            display: block;
+            vertical-align: middle;
+            outline: none;
+        }
+
+        .video-caption {
+            text-align: center;
+            font-size: 0.85rem;
+            color: #b9c3e6;
+            background: rgba(0,0,0,0.5);
+            padding: 8px;
+            border-radius: 40px;
+            backdrop-filter: blur(4px);
+            width: fit-content;
+            margin: 0 auto;
+            padding: 6px 20px;
+        }
+
+        .reset-btn {
+            background: rgba(30, 35, 48, 0.9);
+            border: 1px solid #7f8cae;
+            color: #ddd;
+            padding: 8px 16px;
+            border-radius: 32px;
+            font-size: 0.8rem;
+            font-weight: 500;
+            cursor: pointer;
+            transition: 0.2s;
+            align-self: flex-end;
+            backdrop-filter: blur(4px);
+        }
+
+        .reset-btn:hover {
+            background: #3e2e2e;
+            border-color: #ffaa66;
+            color: white;
+        }
+
+        @keyframes fadeSlideUp {
+            from {
+                opacity: 0;
+                transform: translateY(18px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        /* responsif */
+        @media (max-width: 640px) {
+            .glass-card {
+                padding: 1.2rem;
+            }
+            h2 {
+                font-size: 1.5rem;
+            }
+            .lock-icon {
+                width: 65px;
+                height: 65px;
+                font-size: 2.2rem;
+            }
+        }
+
+        footer {
+            position: fixed;
+            bottom: 12px;
+            left: 0;
+            right: 0;
+            text-align: center;
+            font-size: 0.7rem;
+            color: #5a6079;
+            z-index: 20;
+            pointer-events: none;
+            font-family: monospace;
+        }
+
+        /* EFFECT TV MATI */
+        .tv-off-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: #000;
+            z-index: 9999;
+            pointer-events: none;
+            opacity: 0;
+            visibility: hidden;
+            transition: all 0.05s linear;
+        }
+
+        .tv-off-overlay.active {
+            opacity: 1;
+            visibility: visible;
+            animation: tvGlitch 0.5s steps(2) forwards;
+        }
+
+        /* Efek glitch seperti TV rusak */
+        @keyframes tvGlitch {
+            0% {
+                transform: translate(0);
+                filter: brightness(1) contrast(1);
+            }
+            10% {
+                transform: translate(-2px, 1px);
+                filter: brightness(1.5) contrast(2);
+            }
+            20% {
+                transform: translate(2px, -1px);
+                filter: brightness(0.3) contrast(3);
+            }
+            30% {
+                transform: translate(-1px, -1px);
+                filter: brightness(1.2) contrast(1.5);
+            }
+            40% {
+                transform: translate(1px, 2px);
+                filter: brightness(0.5) contrast(2.5);
+            }
+            50% {
+                transform: translate(-1px, 1px);
+                filter: brightness(1.8) contrast(1.8);
+            }
+            60% {
+                transform: translate(0);
+                filter: brightness(0.2) contrast(3);
+            }
+            70% {
+                transform: translate(2px, 0);
+                filter: brightness(0.8) contrast(2);
+            }
+            80% {
+                transform: translate(-2px, -1px);
+                filter: brightness(0.1) contrast(4);
+            }
+            90% {
+                transform: translate(1px, -1px);
+                filter: brightness(0.3) contrast(3);
+            }
+            100% {
+                transform: translate(0);
+                filter: brightness(0) contrast(5);
+                background: #000;
+            }
+        }
+
+        /* Efek noise tambahan */
+        .tv-off-overlay.active::after {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: repeating-radial-gradient(circle at 20% 30%, rgba(0,0,0,0) 0px, rgba(0,0,0,0.3) 2px, rgba(255,255,255,0.05) 3px);
+            pointer-events: none;
+            animation: noise 0.15s infinite;
+        }
+
+        @keyframes noise {
+            0% { opacity: 0.3; transform: translate(0); }
+            20% { opacity: 0.5; transform: translate(-1px, 1px); }
+            40% { opacity: 0.4; transform: translate(1px, -1px); }
+            60% { opacity: 0.6; transform: translate(-1px, 0); }
+            80% { opacity: 0.3; transform: translate(1px, 1px); }
+            100% { opacity: 0.5; transform: translate(0); }
+        }
+        
+        /* Tombol Fullscreen Global */
+        .fullscreen-btn {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            z-index: 999;
+            background: rgba(18, 22, 30, 0.85);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            border-radius: 50px;
+            padding: 10px 16px;
+            cursor: pointer;
+            font-size: 1.2rem;
+            transition: all 0.3s ease;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            color: #eef3ff;
+            font-weight: 500;
+            font-family: 'Inter', sans-serif;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.3);
+        }
+
+        .fullscreen-btn:hover {
+            background: rgba(30, 35, 48, 0.95);
+            border-color: #ffcf6e;
+            transform: scale(1.05);
+            box-shadow: 0 6px 20px rgba(0, 0, 0, 0.4);
+        }
+
+        .fullscreen-btn:active {
+            transform: scale(0.98);
+        }
+
+        .fullscreen-icon {
+            font-size: 1.3rem;
+        }
+
+        .fullscreen-text {
+            font-size: 0.85rem;
+            letter-spacing: 0.5px;
+        }
+
+        /* Saat mode fullscreen aktif, tombol berubah tampilan */
+        .fullscreen-btn.fullscreen-active {
+            background: rgba(245, 176, 66, 0.9);
+            border-color: #fff;
+            color: #0a0c12;
+        }
+
+        /* Responsive untuk mobile */
+        @media (max-width: 640px) {
+            .fullscreen-btn {
+                top: 12px;
+                right: 12px;
+                padding: 8px 12px;
+            }
+            
+            .fullscreen-text {
+                display: none; /* Sembunyikan teks di mobile, hanya icon */
+            }
+            
+            .fullscreen-icon {
+                font-size: 1.2rem;
+            }
+        }
+
+    </style>
+</head>
+<body>
+
+    <!-- canvas partikel background -->
+    <canvas id="particle-canvas"></canvas>
+
+    <!-- Tombol Fullscreen Global -->
+    <button id="fullscreenBtn" class="fullscreen-btn">
+        <span class="fullscreen-icon">⛶</span>
+        <span class="fullscreen-text">Layar Penuh</span>
+    </button>
+
+    <div class="glass-card">
+        <div class="content" id="mainContent">
+            <!-- LOGIN SECTION (default tampil) -->
+            <div id="loginSection" class="login-container">
+                <div class="lock-icon">
+                    🔐
+                </div>
+                <h2>Verifikasi Akses</h2>
+                <div class="sub">Masukkan kode rahasia</div>
+                <div class="input-group">
+                    <input type="password" id="accessCode" class="code-input" placeholder="••••" maxlength="4" inputmode="numeric" autocomplete="off">
+                </div>
+                <button id="submitLogin" class="login-btn">Buka ➤</button>
+                <div id="loginError" style="min-height: 44px;"></div>
+            </div>
+
+            <!-- VIDEO SECTION (awalnya hidden) -->
+            <div id="videoSection" class="video-wrapper">
+                <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;">
+                    <div class="video-caption">★  Akses Diberikan ★  </div>
+                    <button id="resetToLogin" class="reset-btn">Logout</button>
+                </div>
+                <div class="video-container">
+                    <video id="secretVideo" controls autoplay>
+                        <!-- Sumber video contoh (Big Buck Bunny, open source, legal) -->
+                        <source src="tesss.mp4" type="video/mp4">
+                        Your browser tidak mendukung video tag.
+                    </video>
+                </div>
+                <div style="font-size: 0.75rem; text-align: center; color: #8f9bb3; margin-top: 4px;">
+                    Literasi bukan hanya tentang membaca tapi juga tentang cara berpikir
+                </div>
+            </div>
+        </div>
+    </div>
+    <footer>✦ cinematic experience ✦</footer>
+    <!-- Overlay efek TV mati -->
+    <div id="tvOffOverlay" class="tv-off-overlay"></div>
+    <script>
+        (function() {
+            // --- PARTIKEL DINAMIS (efek star/dust dengan mode dark) ---
+            const canvas = document.getElementById('particle-canvas');
+            let ctx = canvas.getContext('2d');
+            let width, height;
+            let particles = [];
+            const PARTICLE_COUNT = 130;
+            let animationId = null;
+
+            // Update di dalam fungsi resizeCanvas() sebelum initParticles()
+            function resizeCanvas() {
+                width = window.innerWidth;
+                height = window.innerHeight;
+                canvas.width = width;
+                canvas.height = height;
+                initParticles();
+                
+                // Tambahkan ini untuk menyesuaikan saat fullscreen change
+                if (window.visualViewport) {
+                    width = window.visualViewport.width;
+                    height = window.visualViewport.height;
+                    canvas.width = width;
+                    canvas.height = height;
+                    initParticles();
+                }
+            }
+
+            function initParticles() {
+                particles = [];
+                for (let i = 0; i < PARTICLE_COUNT; i++) {
+                    particles.push({
+                        x: Math.random() * width,
+                        y: Math.random() * height,
+                        radius: Math.random() * 2.2 + 0.8,
+                        alpha: Math.random() * 0.5 + 0.2,
+                        speedX: (Math.random() - 0.5) * 0.3,
+                        speedY: (Math.random() - 0.5) * 0.2 + 0.05, // gerakan lambat kebawah sedikit
+                        flicker: Math.random() * 0.05,
+                    });
+                }
+            }
+
+            function drawParticles() {
+                if (!ctx) return;
+                ctx.clearRect(0, 0, width, height);
+                // efek gradasi gelap + glitter
+                for (let p of particles) {
+                    ctx.beginPath();
+                    // efek berkedip (alpha dinamis)
+                    const twinkle = Math.sin(Date.now() * 0.002 * p.flicker) * 0.15;
+                    let finalAlpha = Math.min(0.85, Math.max(0.2, p.alpha + twinkle));
+                    ctx.fillStyle = `rgba(255, 235, 190, ${finalAlpha * 0.7})`;
+                    ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
+                    ctx.fill();
+                    // tambahkan glow kecil untuk partikel terang
+                    ctx.shadowBlur = 6;
+                    ctx.shadowColor = "rgba(255,200,100,0.5)";
+                    ctx.fill();
+                    ctx.shadowBlur = 0;
+                    
+                    // update posisi
+                    p.x += p.speedX;
+                    p.y += p.speedY;
+                    
+                    // wrapping / cyclic untuk efek infinity
+                    if (p.x < -10) p.x = width + 10;
+                    if (p.x > width + 10) p.x = -10;
+                    if (p.y < -10) p.y = height + 10;
+                    if (p.y > height + 10) p.y = -10;
+                }
+                
+                // tambahkan beberapa "star-like" besar samar
+                for (let i = 0; i < 30; i++) {
+                    if (particles[i]) {
+                        ctx.beginPath();
+                        ctx.fillStyle = `rgba(255, 215, 130, 0.12)`;
+                        ctx.arc(particles[i].x, particles[i].y, particles[i].radius * 1.8, 0, Math.PI*2);
+                        ctx.fill();
+                    }
+                }
+                animationId = requestAnimationFrame(drawParticles);
+            }
+
+            function startParticles() {
+                resizeCanvas();
+                window.addEventListener('resize', () => {
+                    resizeCanvas();
+                });
+                drawParticles();
+            }
+
+            // --- LOGIC LOGIN DAN VIDEO ---
+            const loginSection = document.getElementById('loginSection');
+            const videoSection = document.getElementById('videoSection');
+            const submitBtn = document.getElementById('submitLogin');
+            const codeInput = document.getElementById('accessCode');
+            const errorDiv = document.getElementById('loginError');
+            const resetBtn = document.getElementById('resetToLogin');
+            const videoElement = document.getElementById('secretVideo');
+
+            // Fungsi untuk menampilkan error
+            function showError(msg) {
+                errorDiv.innerHTML = `<div class="error-msg">⚠️ ${msg}</div>`;
+                // getaran visual kecil
+                codeInput.style.borderColor = "#ff7b6e";
+                setTimeout(() => {
+                    if(codeInput) codeInput.style.borderColor = "";
+                }, 1000);
+            }
+
+            function clearError() {
+                errorDiv.innerHTML = "";
+            }
+
+            // fungsi autoplay dengan handling (modern browser)
+            function playVideoWithSound() {
+                if (videoElement) {
+                    // Pastikan video diputar (autoplay attribute sudah ada, tapi tambahkan Promise)
+                    const playPromise = videoElement.play();
+                    if (playPromise !== undefined) {
+                        playPromise.catch(e => {
+                            console.warn("Autoplay dicegah browser, user harus klik manual:", e);
+                            // Tampilkan notif kecil di caption sebagai petunjuk
+                            const caption = document.querySelector('.video-caption');
+                            if(caption) {
+                                const originalText = caption.innerHTML;
+                                caption.innerHTML = "🎬 Klik play untuk memutar 🎬";
+                                setTimeout(() => {
+                                    if(caption) caption.innerHTML = originalText;
+                                }, 2000);
+                            }
+                        });
+                    }
+                }
+            }
+
+            // Fungsi transisi ke video
+            function grantAccessAndPlay() {
+                // Sembunyikan login, tampilkan video
+                loginSection.style.display = 'none';
+                videoSection.style.display = 'flex';
+                // Reset error
+                clearError();
+                // Kosongkan input untuk keamanan
+                codeInput.value = '';
+                
+                // Pastikan video di-reset jika sebelumnya sudah di-pause
+                // Reload video agar fresh? Tidak perlu reload source, cukup pastikan play
+                // sedikit delay agar DOM siap
+                setTimeout(() => {
+                    playVideoWithSound();
+                }, 100);
+            }
+
+            // Logika validasi kode 1945
+            function validateLogin() {
+                let code = codeInput.value.trim();
+                if (code === "") {
+                    showError("Masukkan angka akses!");
+                    return false;
+                }
+                if (code === "1945") {
+                    clearError();
+                    grantAccessAndPlay();
+                    return true;
+                } else {
+                    showError("Kode salah! Akses ditolak.");
+                    // efek getar input
+                    codeInput.value = "";
+                    codeInput.focus();
+                    return false;
+                }
+            }
+
+            // Event listener untuk tombol login
+            submitBtn.addEventListener('click', validateLogin);
+            // Enter key pada input
+            codeInput.addEventListener('keypress', (e) => {
+                if (e.key === 'Enter') {
+                    e.preventDefault();
+                    validateLogin();
+                }
+            });
+
+            // Fungsi reset (kembali ke login, hentikan video)
+            function resetToLogin() {
+                // Hentikan video jika sedang berjalan
+                if (videoElement) {
+                    videoElement.pause();
+                    // optional reset waktu ke 0
+                    videoElement.currentTime = 0;
+                }
+                // Tampilkan login, sembunyikan video
+                loginSection.style.display = 'flex';
+                videoSection.style.display = 'none';
+                // Bersihkan error dan input
+                clearError();
+                codeInput.value = '';
+                codeInput.focus();
+                // pastikan tidak ada pesan sisa
+                // jika perlu, tambahkan sedikit efek mulus
+            }
+
+            resetBtn.addEventListener('click', resetToLogin);
+
+            // Inisialisasi tampilan (pastikan login tampil, video hidden)
+            loginSection.style.display = 'flex';
+            videoSection.style.display = 'none';
+            
+            // Preload video jika diperlukan, tidak ada salahnya
+            if (videoElement) {
+                videoElement.load();
+            }
+            
+            // Bonus: mencegah klik kanan contextmenu di area video untuk menjaga estetika (opsional)
+            videoElement?.addEventListener('contextmenu', (e) => e.preventDefault());
+
+            // --- EFEK GLITCH & FRAME HITAM PERMANEN SAAT VIDEO BERAKHIR ---
+            const tvOverlay = document.getElementById('tvOffOverlay');
+            let isVideoEnded = false; // Flag untuk menandai video sudah selesai
+
+            function showBlackFrameWithGlitch() {
+                if (isVideoEnded) return; // Cegah eksekusi ganda
+                
+                isVideoEnded = true;
+                
+                // Hentikan video
+                if (videoElement) {
+                    videoElement.pause();
+                }
+                
+                // Aktifkan overlay hitam dengan efek glitch
+                tvOverlay.classList.add('active');
+                
+                // Efek glitch tambahan (kedip-kedip cepat sebelum hitam total)
+                let glitchCount = 0;
+                const glitchInterval = setInterval(() => {
+                    if (glitchCount < 8) { // 8 kali kedip glitch
+                        tvOverlay.style.backgroundColor = glitchCount % 2 === 0 ? '#000' : '#fff';
+                        tvOverlay.style.opacity = '0.95';
+                        glitchCount++;
+                    } else {
+                        clearInterval(glitchInterval);
+                        // Setelah glitch selesai, frame menjadi hitam pekat dan permanen
+                        tvOverlay.style.backgroundColor = '#000';
+                        tvOverlay.style.opacity = '1';
+                        tvOverlay.style.animation = 'none'; // Hentikan animasi
+                        tvOverlay.style.pointerEvents = 'auto'; // Biarkan bisa diklik
+                        
+                        // Tambahkan pesan instruksi klik
+                        const clickInstruction = document.createElement('div');
+                        clickInstruction.id = 'clickToResetInstruction';
+                        clickInstruction.style.cssText = `
+                            position: absolute;
+                            bottom: 30px;
+                            left: 50%;
+                            transform: translateX(-50%);
+                            color: rgba(255,255,255,0.6);
+                            font-family: monospace;
+                            font-size: 14px;
+                            letter-spacing: 2px;
+                            animation: blinkText 1s infinite;
+                            z-index: 10000;
+                            cursor: pointer;
+                            padding: 10px 20px;
+                            background: rgba(0,0,0,0.7);
+                            border-radius: 30px;
+                            backdrop-filter: blur(4px);
+                        `;
+                        tvOverlay.appendChild(clickInstruction);
+                        
+                        // Tambahkan animasi blink untuk teks
+                        if (!document.querySelector('#blinkKeyframe')) {
+                            const style = document.createElement('style');
+                            style.id = 'blinkKeyframe';
+                            style.textContent = `
+                                @keyframes blinkText {
+                                    0%, 100% { opacity: 0.6; }
+                                    50% { opacity: 1; text-shadow: 0 0 5px white; }
+                                }
+                            `;
+                            document.head.appendChild(style);
+                        }
+                    }
+                }, 80); // Setiap 80ms terjadi glitch
+            }
+
+            // Fungsi untuk reset (dipanggil saat klik pada frame hitam)
+            function resetFromBlackFrame() {
+                if (!isVideoEnded) return;
+                
+                // Hapus overlay hitam
+                tvOverlay.classList.remove('active');
+                tvOverlay.style.backgroundColor = '';
+                tvOverlay.style.opacity = '';
+                tvOverlay.style.animation = '';
+                tvOverlay.style.pointerEvents = '';
+                
+                // Hapus instruksi klik
+                const instruction = document.getElementById('clickToResetInstruction');
+                if (instruction) instruction.remove();
+                
+                // Reset video ke awal
+                if (videoElement) {
+                    videoElement.currentTime = 0;
+                }
+                
+                // Reset flag
+                isVideoEnded = false;
+                
+                // Kembali ke tampilan login (atau bisa juga langsung play ulang)
+                resetToLogin(); // Panggil fungsi reset yang sudah ada
+                
+                console.log('Reset dari frame hitam');
+            }
+
+            // Event listener untuk klik pada overlay (frame hitam)
+            tvOverlay.addEventListener('click', function(e) {
+                // Cegah jika yang diklik adalah instruksi (biarkan event bubbling)
+                if (e.target.id === 'clickToResetInstruction') {
+                    resetFromBlackFrame();
+                } else if (isVideoEnded) {
+                    resetFromBlackFrame();
+                }
+            });
+
+            // Deteksi ketika video berakhir
+            videoElement.addEventListener('ended', function() {
+                console.log('Video selesai - menjalankan efek glitch ke frame hitam');
+                showBlackFrameWithGlitch();
+            });
+
+            // Pastikan overlay tidak mengganggu interaksi normal sebelum video selesai
+            tvOverlay.style.pointerEvents = 'none';
+
+            // Optional: Jika ingin video bisa diulang tapi tetap ada efek saat selesai
+            // Efek akan tetap jalan setiap kali video mencapai akhir
+            
+            // inisialisasi partikel setelah DOM siap
+            startParticles();
+
+            // --- FUNGSI FULLSCREEN UNTUK SELURUH HALAMAN ---
+            // --- FUNGSI FULLSCREEN UNTUK SELURUH HALAMAN (TOMBOB HIDDEN SAAT AKTIF) ---
+            const fullscreenBtn = document.getElementById('fullscreenBtn');
+            const glassCard = document.querySelector('.glass-card');
+
+            function toggleFullscreen() {
+                const elem = document.documentElement; // Fullscreen untuk seluruh halaman
+                
+                if (!document.fullscreenElement) {
+                    // Masuk ke mode fullscreen
+                    elem.requestFullscreen().then(() => {
+                        updateFullscreenButton(true);
+                    }).catch(err => {
+                        console.error(`Error fullscreen: ${err.message}`);
+                        // Fallback: coba dengan body
+                        document.body.requestFullscreen().catch(e => {
+                            console.error('Gagal fullscreen:', e);
+                        });
+                    });
+                } else {
+                    // Keluar dari fullscreen
+                    document.exitFullscreen().then(() => {
+                        updateFullscreenButton(false);
+                    }).catch(err => {
+                        console.error(`Error exit fullscreen: ${err.message}`);
+                    });
+                }
+            }
+
+            function updateFullscreenButton(isFullscreen) {
+                if (isFullscreen) {
+                    // Saat fullscreen: SEMBUNYIKAN tombol
+                    fullscreenBtn.style.display = 'none';
+                } else {
+                    // Saat keluar fullscreen: TAMPILKAN tombol kembali
+                    fullscreenBtn.style.display = 'flex';
+                }
+            }
+
+            // Listener perubahan fullscreen (misal user tekan ESC)
+            document.addEventListener('fullscreenchange', () => {
+                const isFullscreen = !!document.fullscreenElement;
+                updateFullscreenButton(isFullscreen);
+            });
+
+            // Event klik tombol fullscreen
+            fullscreenBtn.addEventListener('click', toggleFullscreen);
+
+            // Optional: Tooltip
+            fullscreenBtn.title = "Mode Layar Penuh (ESC untuk keluar)";
+
+            // Shortcut keyboard F atau F11 untuk fullscreen
+            document.addEventListener('keydown', (e) => {
+                if (e.key === 'f' || e.key === 'F' || e.key === 'F11') {
+                    e.preventDefault();
+                    // Cegah jika sudah fullscreen
+                    if (!document.fullscreenElement) {
+                        toggleFullscreen();
+                    }
+                }
+            });
+
+            // Fitur tambahan: ketika kembali ke login, pastikan partikel tetap berjalan
+            // dan tidak ada konflik. Juga efek dark mode sudah terapkan dari body.
+            // Sedikit tambahan efek gerakan background tidak akan mengganggu.
+            
+            // Jika pengguna menyentuh area card, tidak mengganggu partikel.
+            // memberi efek fokus input yang nyaman.
+            // Memastikan untuk mobile tidak ada zoom berlebih pada input (viewport sudah diatur)
+            const style = document.createElement('style');
+            style.textContent = `
+                input, button {
+                    font-family: inherit;
+                }
+                .code-input::-webkit-outer-spin-button,
+                .code-input::-webkit-inner-spin-button {
+                    -webkit-appearance: none;
+                    margin: 0;
+                }
+                .code-input[type=password] {
+                    -webkit-text-security: disc;
+                }
+            `;
+            document.head.appendChild(style);
+            
+            // jika terjadi error dari autoplay setelah video muncul, kita tambahkan fallback user hint
+            videoElement.addEventListener('loadedmetadata', () => {
+                // siap
+            });
+            // Pastikan saat video gagal autoplay, kita tidak mengganggu pengalaman
+            videoElement.addEventListener('canplaythrough', () => {
+                // jika video sudah visible namun autoplay terblokir, kita bisa mencoba lagi dengan interaksi user?
+                // tapi tidak diperlukan karena user bisa klik tombol play manual.
+            });
+            
+            // Untuk pengalaman lebih baik, jika video muncul dan autoplay gagal karena kebijakan browser,
+            // kita bisa menampilkan pesan halus di caption (sudah dilakukan di fungsi playVideoWithSound)
+            // tambahan juga jika pengguna klik area video, kita bisa play (native sudah ada)
+            
+            // tambahkan sentuhan akhir: floating partikel sedikit beradaptasi saat resize dijalankan ulang
+            window.addEventListener('resize', () => {
+                // canvas sudah di-handle di resizeCanvas() yang memanggil initParticles
+                // untuk menjaga kepadatan partikel proporsional dengan window baru, kita re-init particles
+                if (width && height) {
+                    initParticles();
+                }
+            });
+        })();
+    </script>
+</body>
+</html>
